@@ -326,6 +326,23 @@ const STEPS: ((d: DatabaseSync) => void)[] = [
   },
   // 4: a backup run belongs to the site whose store it copied.
   (d) => ensureColumn(d, 'backup_run', 'site_code', 'TEXT'),
+  // 5: every site takes the sync and sieve speeds measured on 2026-11-28 (see defaultConfig), its
+  // own earlier choice included; the other settings stay. A store without settings yet gets them
+  // from the defaults when it is first read.
+  (d) => {
+    if (!d.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='config'").get()) return;
+    const set = (key: string, change: (v: Record<string, Record<string, unknown>>) => void) => {
+      const row = d.prepare('SELECT value FROM config WHERE key=?').get(key) as { value: string } | undefined;
+      if (!row) return;
+      const v = JSON.parse(row.value);
+      change(v);
+      d.prepare('UPDATE config SET value=?, updated_at=? WHERE key=?').run(JSON.stringify(v), new Date().toISOString(), key);
+    };
+    set('sync', (v) => {
+      if (v.comments) v.comments.concurrentThreads = 32;
+    });
+    set('scraper', (v) => Object.assign(v, { concurrentPages: 32, concurrentImageDownloads: 50, batchDelayMs: 0 }));
+  },
 ];
 
 /** Runs the steps a database has not had yet, each in its own transaction with its version number. */

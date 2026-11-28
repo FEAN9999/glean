@@ -134,7 +134,7 @@ test('syncThreadComments re-reads stored pages and detects edits and deletions',
     assert.deepEqual(all<{ id: number }>('SELECT id FROM comment WHERE thread_id=50 AND deleted_at IS NOT NULL').map((x) => x.id), [1006]);
     assert.equal(get<{ edit_count: number }>('SELECT edit_count FROM comment WHERE id=1003')!.edit_count, 1);
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -156,7 +156,7 @@ test('a skipped deletion check shows up in the sync log', async () => {
     const actions = all<{ action: string }>('SELECT action FROM sync_history_item WHERE thread_id=60').map((x) => x.action);
     assert.deepEqual(actions, ['check-skipped']);
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -194,7 +194,7 @@ test('posts sync skips a page that keeps failing and reads the rest', async () =
     assert.equal(h.sync_count, 2);
     assert.match(h.error ?? '', /trang 2\b/);
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -220,7 +220,7 @@ test('a skipped page is logged and noted in the history in both languages', asyn
       JSON.stringify({ vi: 'Bỏ qua [F37] trang 2 vì lỗi — chạy lại để lấy phần này.', en: 'Skipped [F37] page 2 because of errors. Run the sync again to fetch this part.' }),
     );
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -246,7 +246,7 @@ test('an auto posts sync stops after 3 failed pages in a row', async () => {
     assert.equal(calls, 4);
     assert.ok(get('SELECT id FROM thread WHERE id=3101'), 'the page read before the failures is kept');
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -273,7 +273,7 @@ test('a manual posts sync waits for the forum to come back after 3 failed pages 
     assert.equal(lines.filter((l) => /chờ .* thử lại/.test(l)).length, 3, lines.join('\n'));
     assert.ok(lines.some((l) => /phản hồi lại/.test(l)), lines.join('\n'));
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -289,7 +289,7 @@ test('a manual posts sync gives up when the forum stays down', async () => {
     await assert.rejects(syncPostsForum({ id: 39, name: 'F39' }, 1, 'all', { trigger: 'manual', shouldStop: () => false, fetchListPage, outageWaitMs: 0 }), /forum down/);
     assert.equal(calls, 4 + 15);
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -314,7 +314,7 @@ test('stopping a manual sync while it waits for the forum ends the run without a
     assert.equal(n, 1);
     assert.ok(Date.now() - started < 5000, 'the wait ends soon after the stop');
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -333,7 +333,7 @@ test('comments sync skips a thread that fails and reads the rest', async () => {
     const h = get<{ error: string | null }>('SELECT error FROM sync_history WHERE forum=32')!;
     assert.match(h.error ?? '', /70/);
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -375,7 +375,7 @@ test('comments sync reads several threads at once, up to concurrentThreads', asy
     assert.equal(most, 3);
     assert.equal(get<{ n: number }>('SELECT COUNT(*) n FROM comment WHERE thread_id BETWEEN 80 AND 85')!.n, 6);
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 }, sync: { comments: { concurrentThreads: 3 } } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 }, sync: { comments: { concurrentThreads: 32 } } }, 0);
   }
 });
 
@@ -393,7 +393,7 @@ test('parallel comments sync stops taking threads once failures pile up', async 
     await assert.rejects(syncCommentsForum({ id: 34, name: 'F34' }, ids, 5, { trigger: 'auto', shouldStop: () => false, fetchPage }), /forum down/);
     assert.ok(calls <= 4, `stopped early, made ${calls} calls`);
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 }, sync: { comments: { concurrentThreads: 3 } } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 }, sync: { comments: { concurrentThreads: 32 } } }, 0);
   }
 });
 
@@ -426,7 +426,7 @@ test('parallel manual comments sync waits out a short outage with one thread at 
     assert.ok(calls <= ids.length + 8, `made ${calls} calls`);
     assert.ok(lines.some((l) => /phản hồi lại/.test(l)), lines.join('\n'));
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 }, sync: { comments: { concurrentThreads: 3 } } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 }, sync: { comments: { concurrentThreads: 32 } } }, 0);
   }
 });
 
@@ -486,7 +486,7 @@ async function readThread9301(ctx: { fromFirstPage?: boolean }) {
     await syncThreadComments(9301, 2, { trigger: 'manual', shouldStop: () => false, fetchPage, ...ctx });
     return asked;
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 } }, 0);
   }
 }
 
@@ -530,7 +530,7 @@ test('the comments sync log says how many comments had their likes updated', asy
     const line = lines.find((l) => l.includes('bài 9401'));
     assert.match(line ?? '', /\+0 bình luận, 2 bình luận cập nhật like/);
   } finally {
-    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ source: { postsPerPage: 20 }, scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 

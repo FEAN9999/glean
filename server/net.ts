@@ -79,10 +79,44 @@ export function fetchPage(url: string, opts: FetchOpts = {}): Promise<FetchedPag
   return fetchWith(url, opts, async (res) => ({ status: res.status, ok: res.ok, url: res.url, text: await res.text() }));
 }
 
+/** When each host may be asked again, after it answered 429 (Too Many Requests). */
+const pausedUntil = new Map<string, number>();
+/** How long one request waits out 429 answers in all before it gives up and returns the 429. */
+const RATE_LIMIT_PATIENCE_MS = 5 * 60_000;
+
+/**
+ * The wait a 429 asks for: its Retry-After in seconds or as a date, 10 s without one, kept
+ * between 1 s and 2 minutes. rphang.land sends Retry-After: 10 (measured on 2026-11-28).
+ */
+export function retryAfterMs(header: string | null, nowMs = Date.now()): number {
+  const h = header?.trim() ?? '';
+  const ms = /^\d+$/.test(h) ? Number(h) * 1000 : h ? Date.parse(h) - nowMs : NaN;
+  return Number.isFinite(ms) ? Math.min(120_000, Math.max(1000, ms)) : 10_000;
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+/** Waits while the host is paused; returns how long it waited. */
+async function waitForHost(host: string) {
+  const ms = (pausedUntil.get(host) ?? 0) - Date.now();
+  if (ms <= 0) return 0;
+  await sleep(ms);
+  return ms;
+}
+
 async function fetchWith<T>(url: string, opts: FetchOpts, read: (res: Response) => Promise<T>): Promise<T> {
   const retries = opts.retries ?? 2;
+  const host = hostOf(url);
+  let waited = 0;
   let lastErr: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    waited += await waitForHost(host);
     const proxy = pickProxy();
     try {
       const res = await fetch(url, {
@@ -92,6 +126,15 @@ async function fetchWith<T>(url: string, opts: FetchOpts, read: (res: Response) 
         // @ts-expect-error undici dispatcher is accepted by Node's fetch
         dispatcher: proxy?.agent as Dispatcher | undefined,
       });
+      if (res.status === 429 && waited < RATE_LIMIT_PATIENCE_MS) {
+        // The host asks every request to wait, not just this one: pause them all, then read the same
+        // page again. Waiting is not a failed try, so it does not use up a retry.
+        if (proxy) proxy.failures = 0;
+        await res.body?.cancel();
+        pausedUntil.set(host, Math.max(pausedUntil.get(host) ?? 0, Date.now() + retryAfterMs(res.headers.get('retry-after'))));
+        attempt--;
+        continue;
+      }
       if (res.status >= 500 && attempt < retries) {
         if (proxy) proxy.failures = 0;
         lastErr = new HttpError(res.status, url);

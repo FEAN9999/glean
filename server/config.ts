@@ -83,12 +83,15 @@ export function defaultConfig(port: number): AppConfig {
     },
     sync: {
       posts: { enabled: true, pagesPerRun: 2, intervalMs: 5 * 60_000 },
-      comments: { enabled: true, pagesPerRun: 2, intervalMs: 10 * 60_000, maxThreadsPerRun: 40, recheckPages: 2, recheckWithinHours: 48, concurrentThreads: 3 },
+      // Speeds measured on 2026-11-28: 32 pages at once with no pause is as fast as Glean gets (about
+      // 59 pages/s, parsing is then the limit); more in parallel is not faster. A forum that limits
+      // requests answers 429 and every read waits it out (net.ts). Images come from many hosts.
+      comments: { enabled: true, pagesPerRun: 2, intervalMs: 10 * 60_000, maxThreadsPerRun: 40, recheckPages: 2, recheckWithinHours: 48, concurrentThreads: 32 },
     },
     scraper: {
-      concurrentPages: 3,
-      concurrentImageDownloads: 6,
-      batchDelayMs: 150,
+      concurrentPages: 32,
+      concurrentImageDownloads: 50,
+      batchDelayMs: 0,
       ignoredDomains: ['ads.example.invalid', 'tracker.example.invalid'],
       downloadImages: true,
       downloadVideos: false,

@@ -152,3 +152,29 @@ test('the context follows async work and timers', async () => {
 test('migrate step 4 adds backup_run.site_code', () => {
   assert.ok(cols(b, 'backup_run').includes('site_code'));
 });
+
+test('migrate step 5 gives a site the measured sync and sieve speeds and keeps its other settings', () => {
+  const d = new DatabaseSync(':memory:');
+  d.exec('CREATE TABLE config(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL); PRAGMA user_version = 4');
+  const sync = {
+    posts: { enabled: true, pagesPerRun: 50, intervalMs: 180_000 },
+    comments: { enabled: true, pagesPerRun: 50, intervalMs: 180_000, maxThreadsPerRun: 50, recheckPages: 2, recheckWithinHours: 24, concurrentThreads: 50 },
+  };
+  const scraper = { concurrentPages: 50, concurrentImageDownloads: 8, batchDelayMs: 150, ignoredDomains: ['a.test'], downloadImages: true, downloadVideos: false, retentionHours: 0, minCommentLength: 5 };
+  const source = { baseUrl: 'https://rphang.land/', postsPerPage: 20 };
+  const add = d.prepare("INSERT INTO config(key, value, updated_at) VALUES(?, ?, '2026-11-28T00:00:00.000Z')");
+  for (const [k, v] of Object.entries({ sync, scraper, source })) add.run(k, JSON.stringify(v));
+  migrate(d);
+  const value = (k: string) => JSON.parse((d.prepare('SELECT value FROM config WHERE key=?').get(k) as { value: string }).value);
+  assert.deepEqual(value('sync'), { ...sync, comments: { ...sync.comments, concurrentThreads: 32 } });
+  assert.deepEqual(value('scraper'), { ...scraper, concurrentPages: 32, concurrentImageDownloads: 50, batchDelayMs: 0 });
+  assert.deepEqual(value('source'), source);
+  assert.equal(version(d), 5);
+});
+
+test('migrate step 5 leaves a store without settings as it is', () => {
+  const d = new DatabaseSync(':memory:');
+  d.exec('CREATE TABLE config(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL); PRAGMA user_version = 4');
+  migrate(d);
+  assert.equal((d.prepare('SELECT COUNT(*) n FROM config').get() as { n: number }).n, 0);
+});

@@ -41,7 +41,7 @@ test('a number setting below the limit the Settings form shows is saved at that 
     assert.equal(cfg().source.postsPerPage, 1);
     assert.equal(cfg().search.pageSize, 5);
   } finally {
-    updateConfig({ scraper: { concurrentPages: 3 }, source: { postsPerPage: 20 }, search: { pageSize: 20 } }, 0);
+    updateConfig({ scraper: { concurrentPages: 32 }, source: { postsPerPage: 20 }, search: { pageSize: 20 } }, 0);
   }
 });
 
@@ -53,7 +53,7 @@ test('a number setting may be 0 where 0 means off, but never negative or not a n
     assert.equal(cfg().scraper.batchDelayMs, 0);
     assert.equal(cfg().scraper.minCommentLength, 12);
   } finally {
-    updateConfig({ scraper: { batchDelayMs: 150 } }, 0);
+    updateConfig({ scraper: { batchDelayMs: 0 } }, 0);
   }
 });
 
@@ -62,7 +62,7 @@ test('a 0 already stored by an earlier version is read back at the limit', () =>
   try {
     assert.equal(loadConfig(0).scraper.concurrentPages, 1);
   } finally {
-    updateConfig({ scraper: { concurrentPages: 3 } }, 0);
+    updateConfig({ scraper: { concurrentPages: 32 } }, 0);
   }
 });
 
