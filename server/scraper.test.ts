@@ -650,6 +650,32 @@ test('media of a non-main site is saved under its own folder and URL', async () 
   }
 });
 
+test('an image link that answers with a video is marked not an image without reading the video', async () => {
+  // A video of 100 chunks; the download should stop at its content type.
+  let pulled = 0;
+  const video = () =>
+    new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (++pulled > 100) c.close();
+        else c.enqueue(new Uint8Array(64 * 1024));
+      },
+    });
+  setMediaFetch(async () => new Response(video(), { headers: { 'content-type': 'video/mp4' } }));
+  updateConfig({ scraper: { downloadImages: true } }, 0);
+  try {
+    const id = jobFor(6262);
+    await processScrape(id, async () => ({ title: 'Video', forumId: 1, totalPages: 1, posts: [post(1, 1, [A])] }));
+    const row = get<{ is_bin: number; current_url: string | null }>('SELECT is_bin, current_url FROM scrape_image WHERE scrape_id=?', id)!;
+    assert.deepEqual({ ...row }, { is_bin: 1, current_url: null });
+    assert.ok(pulled < 5, `read ${pulled} chunks of the video`);
+  } finally {
+    updateConfig({ scraper: { downloadImages: false } }, 0);
+    setMediaFetch(async () => {
+      throw new Error('no network in tests');
+    });
+  }
+});
+
 test('removing a site stops its queue', async () => {
   const configured: (string | null)[] = [];
   onConfigChange(() => configured.push(siteCtxOrNull()?.code ?? null));

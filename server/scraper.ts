@@ -504,6 +504,11 @@ async function downloadImages(id: number) {
       const res = await fetchMedia(url, { retries: 1, referer: sameSite ? referer : undefined });
       if (!res.ok) return { failed: true };
       const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+      // A video or audio file is not an image: stop here instead of reading the whole file.
+      if (/^(video|audio)\//.test(type)) {
+        await res.body?.cancel();
+        return { bin: true };
+      }
       const buf = Buffer.from(await res.arrayBuffer());
       // an empty body usually means the host removed the image
       if (buf.length === 0 || buf.length > maxBytes) return { failed: true };
