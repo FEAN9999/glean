@@ -50,6 +50,23 @@ test('onlyChanged returns edited and deleted comments only', () => {
   assert.equal(searchComments({ keyword: 'quanhdao' }, false).total, 3);
 });
 
+test('comment search lists by post id, newest first, also within a thread', () => {
+  // The forum numbers posts as they are written. Ordering by id lets a page stop after its rows
+  // instead of sorting every match; here the stored times disagree with the ids on purpose.
+  upsertComments(70, 1, [
+    { ...post(7401, 'thutubai một'), createdAt: '2026-11-02T00:00:00.000Z' },
+    { ...post(7402, 'thutubai hai'), createdAt: '2026-11-01T00:00:00.000Z' },
+  ]);
+  for (const body of [{ keyword: 'thutubai' }, { keyword: 'thutubai', threadId: 70 }]) {
+    const r = searchComments(body, false);
+    assert.deepEqual(
+      r.items.map((c) => c.id),
+      [7402, 7401],
+    );
+    assert.equal(r.total, 2);
+  }
+});
+
 test('onlyChanged also applies to author search', () => {
   assert.equal(searchComments({ keyword: 'An', isExactMatch: true, threadId: 70, onlyChanged: true }, true).total, 2);
 });
