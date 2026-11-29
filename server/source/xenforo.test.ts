@@ -70,6 +70,20 @@ test('a reply does not count the images of the post it quotes', () => {
   );
 });
 
+test('a video in the attachment list is a video, not an image', () => {
+  // As rphang.land lists attachments under the post: a picture, then a video not placed in the text.
+  const attachments = `
+<section class="message-attachments"><ul class="attachmentList">
+  <li class="file file--linked"><a class="file-preview js-lbImage" href="/attachments/13-jpg.2191625/"><img src="/data/attachments/2191/2191625-x.jpg" alt="13.jpg" /></a></li>
+  <li class="file file--linked"><a class="file-preview" href="/data/video/2246/2246056-x.mp4?hash=a&amp;verify=1-b" target="_blank">
+    <video title="7.Bucu.mp4" data-xf-init="video-init"><source src="/data/video/2246/2246056-x.mp4?hash=a&amp;verify=1-b" /></video>
+  </a></li>
+</ul></section>`;
+  const r = parseThreadHtml(article(5, attachments), 'https://x.test/threads/t.1/', 1);
+  assert.deepEqual(r.posts[0].images, ['https://x.test/attachments/13-jpg.2191625/']);
+  assert.deepEqual(r.posts[0].videos, [{ url: 'https://x.test/data/video/2246/2246056-x.mp4?hash=a&verify=1-b', kind: 'file' }]);
+});
+
 const reactions = (inner: string) => `<div class="reactionsBar js-reactionsList is-active"><a class="reactionsBar-link" href="/posts/1/reactions">${inner}</a></div>`;
 
 test('parseThreadHtml counts reactions: named users plus "others"', () => {

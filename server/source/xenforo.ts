@@ -266,14 +266,17 @@ export function parseThreadHtml(html: string, pageUrl: string, page: number): Pa
       if (u && $img.hasClass('bbCodeBlockUnfurl-image') && /favicon|apple-touch-icon|\/logo/i.test(u)) return;
       if (u && !isIgnored(u)) images.add(u);
     });
+    // Media inside a quote belongs to the quoted post, which is counted on its own.
+    const videos = new Map<string, 'file' | 'embed'>();
     art.find('.message-attachments a.file-preview, .attachment a.js-lbImage, a.js-lbImage').each((_, a) => {
       if ($(a).closest('blockquote').length) return;
       const u = abs($(a).attr('href'), pageUrl);
-      if (u && !isIgnored(u)) images.add(u);
+      if (!u || isIgnored(u)) return;
+      // A video attachment not placed in the text is listed with its player (seen on rphang.land).
+      if ($(a).find('video').length) videos.set(u, 'file');
+      else images.add(u);
     });
 
-    // Media inside a quote belongs to the quoted post, which is counted on its own.
-    const videos = new Map<string, 'file' | 'embed'>();
     body.find('video source[src], video[src]').each((_, v) => {
       if ($(v).closest('blockquote').length) return;
       const u = abs($(v).attr('src'), pageUrl);
